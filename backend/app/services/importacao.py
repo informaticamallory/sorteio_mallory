@@ -215,7 +215,7 @@ def validar_linhas(
         # --- identificacao (CPF + nascimento), opcional por linha
         texto_cpf = (bruta.get("cpf") or "").strip()
         texto_nascimento = (bruta.get("nascimento") or "").strip()
-        codigo_identificacao = codigo_cpf = None
+        codigo_identificacao = codigo_cpf = mes_nascimento = None
         if texto_cpf or texto_nascimento:
             cpf = identificacao.normalizar_cpf(texto_cpf) if texto_cpf else None
             nascimento = identificacao.normalizar_nascimento(texto_nascimento) if texto_nascimento else None
@@ -238,6 +238,8 @@ def validar_linhas(
                     erros.append("CPF já cadastrado para outra matrícula neste evento")
             if cpf is not None and nascimento is not None:
                 codigo_identificacao = identificacao.codigo_identificacao(nascimento, cpf[:5])
+                # So o mes (filtro de aniversariantes); dia e ano nao saem daqui.
+                mes_nascimento = nascimento.month
 
         saida.append(
             {
@@ -251,6 +253,7 @@ def validar_linhas(
                 "tem_identificacao": codigo_identificacao is not None,
                 "codigo_identificacao": codigo_identificacao if not erros else None,
                 "codigo_cpf": codigo_cpf if not erros else None,
+                "mes_nascimento": mes_nascimento if not erros else None,
             }
         )
     return saida

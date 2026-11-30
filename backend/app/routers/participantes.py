@@ -480,6 +480,7 @@ def confirmar_importacao(
             if dados.atualizar_identificacao and tem_codigos:
                 atual.identificacao_hash = linha.codigo_identificacao
                 atual.cpf_hash = linha.codigo_cpf
+                atual.mes_nascimento = linha.mes_nascimento
                 identificacoes += 1
                 mudou = True
             if not mudou:
@@ -494,6 +495,7 @@ def confirmar_importacao(
                 presente=linha.presente,
                 identificacao_hash=linha.codigo_identificacao if tem_codigos else None,
                 cpf_hash=linha.codigo_cpf if tem_codigos else None,
+                mes_nascimento=linha.mes_nascimento if tem_codigos else None,
             )
         )
         criados += 1

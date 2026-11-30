@@ -178,6 +178,8 @@ export interface CredenciamentoResumo {
   com_pulseira: number
   sem_pulseira: number
   com_conta: number
+  /** Participantes com mês de aniversário (vindo da planilha). */
+  com_mes_nascimento?: number
 }
 
 export interface Credenciado {
@@ -191,6 +193,8 @@ export interface Credenciado {
   presente: boolean
   participando: boolean
   tem_conta: boolean
+  /** Só o mês (1-12), para o filtro de aniversariantes. */
+  mes_nascimento?: number | null
 }
 
 export interface PaginaCredenciados {
@@ -556,6 +560,7 @@ export interface LinhaImportacao {
   tem_identificacao: boolean
   codigo_identificacao: string | null
   codigo_cpf: string | null
+  mes_nascimento?: number | null
 }
 
 export interface PreviaImportacao {

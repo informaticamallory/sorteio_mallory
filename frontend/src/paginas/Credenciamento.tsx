@@ -100,6 +100,11 @@ const SITUACOES = [
   // { valor: 'sem_pulseira', rotulo: 'Sem pulseira' },
 ]
 
+const MESES = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+]
+
 export default function Credenciamento() {
   const { evento } = usePainel()
   const { pode } = useAuth()
@@ -109,6 +114,8 @@ export default function Credenciamento() {
   const [pagina, setPagina] = useState<PaginaCredenciados | null>(null)
   const [texto, setTexto] = useState('')
   const [situacao, setSituacao] = useState('todos')
+  // Aniversariantes do mês (1-12); vazio = todos.
+  const [mes, setMes] = useState('')
   const [numeroPagina, setNumeroPagina] = useState(1)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
@@ -124,6 +131,7 @@ export default function Credenciamento() {
     setCarregando(true)
     try {
       const params = new URLSearchParams({ q: texto.trim(), situacao, pagina: String(numeroPagina) })
+      if (mes) params.set('mes', mes)
       const resposta = await requisitar<PaginaCredenciados>(`${base}/participantes?${params.toString()}`)
       if (minha === sequencia.current) {
         setPagina(resposta)
@@ -134,7 +142,7 @@ export default function Credenciamento() {
     } finally {
       if (minha === sequencia.current) setCarregando(false)
     }
-  }, [base, texto, situacao, numeroPagina])
+  }, [base, texto, situacao, mes, numeroPagina])
 
   useEffect(() => {
     const espera = window.setTimeout(() => void carregar(), 300)
@@ -182,7 +190,7 @@ export default function Credenciamento() {
         </section>
       )}
 
-      <section className="cartao grid gap-3 p-4 sm:grid-cols-[1fr_auto]">
+      <section className="cartao grid gap-3 p-4 xl:grid-cols-[minmax(16rem,1fr)_auto]">
         <div>
           <label htmlFor="busca-cred" className="sr-only">
             Buscar
@@ -200,7 +208,7 @@ export default function Credenciamento() {
             }}
           />
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {SITUACOES.map((s) => (
             <button
               key={s.valor}
@@ -214,7 +222,32 @@ export default function Credenciamento() {
               {s.rotulo}
             </button>
           ))}
+          <label htmlFor="filtro-mes" className="sr-only">
+            Mês de aniversário
+          </label>
+          <select
+            id="filtro-mes"
+            className={`campo h-9 w-auto py-1 text-sm ${mes ? 'border-marca-400 bg-marca-50 font-semibold text-marca-800' : ''}`}
+            value={mes}
+            onChange={(e) => {
+              setMes(e.target.value)
+              setNumeroPagina(1)
+            }}
+          >
+            <option value="">Aniversário: todos os meses</option>
+            {MESES.map((nome, i) => (
+              <option key={nome} value={String(i + 1)}>
+                Aniversariantes de {nome.toLowerCase()}
+              </option>
+            ))}
+          </select>
         </div>
+        {mes && resumo && (resumo.com_mes_nascimento ?? 0) < resumo.participantes && (
+          <p className="text-xs text-amber-800 xl:col-span-2">
+            {resumo.com_mes_nascimento ?? 0} de {resumo.participantes} participantes têm o mês de aniversário. Para
+            os demais, reimporte a planilha com a data de nascimento e marque “Completar CPF e nascimento”.
+          </p>
+        )}
       </section>
 
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
@@ -261,6 +294,11 @@ export default function Credenciamento() {
                     <span className="etiqueta bg-slate-100 text-slate-600">Ainda não chegou</span>
                   )}
                   {!p.participando && <span className="etiqueta bg-rose-100 text-rose-800">Fora do sorteio</span>}
+                  {mes && p.mes_nascimento && (
+                    <span className="etiqueta bg-marca-50 text-marca-800">
+                      Aniversário em {MESES[p.mes_nascimento - 1].toLowerCase()}
+                    </span>
+                  )}
                 </div>
               </div>
               {(auxilia || administra) && (

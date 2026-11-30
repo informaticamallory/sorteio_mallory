@@ -686,6 +686,8 @@ function ModalImportacao({
           // Codigos protegidos calculados no servidor (o CPF nunca passa por aqui).
           codigo_identificacao: l.codigo_identificacao,
           codigo_cpf: l.codigo_cpf,
+          // Só o mês de nascimento (filtro de aniversariantes no Credenciamento).
+          mes_nascimento: l.mes_nascimento ?? null,
         }))
       setResultado(
         await requisitar(`/api/events/${eventId}/participantes/importar/confirmar`, {
@@ -717,8 +719,9 @@ function ModalImportacao({
           </p>
           <p className="mb-1">
             Data de nascimento e CPF são opcionais, mas sem eles o colaborador não consegue se
-            cadastrar pelo QR Code. O sistema <strong>não guarda</strong> o CPF nem a data: grava só um
-            código protegido para conferir a identidade. Matrículas 00026, 026 e 26 contam como a mesma.
+            cadastrar pelo QR Code. O sistema <strong>não guarda</strong> o CPF nem a data completa: grava só
+            um código protegido para conferir a identidade e o <strong>mês</strong> de nascimento (para o
+            filtro de aniversariantes do Credenciamento). Matrículas 00026, 026 e 26 contam como a mesma.
           </p>
           <p className="mb-3">
             Formate matrícula e CPF como <strong>texto</strong> na planilha para não perder os zeros à

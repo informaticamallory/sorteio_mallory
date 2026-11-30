@@ -1,6 +1,8 @@
 """Identificacao do colaborador por data de nascimento + 5 primeiros digitos do CPF.
 
 LGPD: o CPF e a data de nascimento nunca sao gravados nem registrados em log.
+Excecao decidida pelo cliente (30/11/2026): so o MES de nascimento e gravado
+(Participant.mes_nascimento), para o filtro de aniversariantes.
 A importacao calcula dois codigos HMAC-SHA256 com uma chave secreta:
 
   * identificacao_hash = HMAC(nascimento | 5 primeiros digitos do CPF)

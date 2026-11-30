@@ -262,6 +262,7 @@ arquivo gerado — no SQLite, colunas com FK devem ser adicionadas com `ALTER TA
 | `0020` | `events.telao_subtitulo` (até 80 caracteres, opcional): texto ao lado da logo no telão claro. Vazio nos eventos existentes (mostra "Sorteios internos"). Só acréscimo. |
 | `0021` | `events.evento_teste` (desligado nos existentes): evento de teste, que some do portal do colaborador (aba, prêmios e notificações), não manda aviso nem push e sai da lista de cadastro. Só o admin marca. Só acréscimo. |
 | `0022` | `events.som_sorteio` (`tambores` nos existentes, com CHECK): som do sorteio no telão, tambores ou caça-níquel. Só acréscimo. |
+| `0023` | `participants.mes_nascimento` (vazio nos existentes, CHECK 1–12): só o **mês** de nascimento, vindo da planilha, para o filtro de aniversariantes do Credenciamento. Dia e ano continuam nunca gravados. Só acréscimo. |
 
 ### Histórico com pesquisa
 

@@ -47,6 +47,7 @@ def _saida(p: Participant) -> CredenciadoOut:
         presente=p.presente,
         participando=p.participando,
         tem_conta=p.usuario_id is not None,
+        mes_nascimento=p.mes_nascimento,
     )
 
 
@@ -70,6 +71,7 @@ def resumo(
         com_pulseira=com_pulseira,
         sem_pulseira=total - com_pulseira,
         com_conta=contar(Participant.usuario_id.is_not(None)),
+        com_mes_nascimento=contar(Participant.mes_nascimento.is_not(None)),
     )
 
 
@@ -77,6 +79,8 @@ def resumo(
 def listar(
     q: str = Query("", max_length=120),
     situacao: str = Query("todos", pattern="^(todos|presentes|ausentes|sem_pulseira)$"),
+    # Aniversariantes do mes (1-12).
+    mes: int | None = Query(None, ge=1, le=12),
     pagina: int = Query(1, ge=1),
     por_pagina: int = Query(30, ge=1, le=100),
     evento: Event = Depends(evento_atual),
@@ -89,6 +93,8 @@ def listar(
         condicoes.append(Participant.presente.is_(False))
     elif situacao == "sem_pulseira":
         condicoes.append(Participant.pulseira.is_(None))
+    if mes is not None:
+        condicoes.append(Participant.mes_nascimento == mes)
 
     total = db.scalar(select(func.count(Participant.id)).where(*condicoes)) or 0
     linhas = db.scalars(

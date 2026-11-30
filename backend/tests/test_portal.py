@@ -425,3 +425,35 @@ def test_equipe_sem_cadastro_ve_area_pessoal_vazia(cliente):
     area = cliente.get("/api/minha-area", headers=cab)
     assert area.status_code == 200 and area.json()["participacoes"] == []
     assert cliente.get("/api/auth/me", headers=cab).json()["tem_cartao"] is False
+
+
+def test_importacao_guarda_so_o_mes_e_o_credenciamento_filtra_aniversariantes(cliente, auth):
+    event_id, _participantes, _ = montar_evento(participantes=1)  # 00001 sem nascimento
+    previa = _previa(cliente, auth, event_id, _csv([
+        ["Ana Souza", "000200", "TI", "15/03/1990", CPF_A],
+        ["Bia Lima", "000201", "TI", "02/11/1985", CPF_B],
+        ["Caio Reis", "000202", "TI", "", ""],  # sem nascimento: sem mes
+    ]))
+    linhas = {l["matricula"]: l for l in previa["linhas"]}
+    assert linhas["000200"]["mes_nascimento"] == 3 and linhas["000202"]["mes_nascimento"] is None
+    assert _confirmar(cliente, auth, event_id, previa["linhas"]).status_code == 200
+
+    with session_scope() as db:
+        meses = dict(
+            db.execute(select(Participant.matricula, Participant.mes_nascimento).where(Participant.event_id == event_id)).all()
+        )
+    assert meses["000200"] == 3 and meses["000201"] == 11 and meses["000202"] is None
+
+    base = f"/api/events/{event_id}/credenciamento"
+    recepcao = cabecalho(conta("RECEPCAO", login="recepcao-aniversario"))
+    marco = cliente.get(f"{base}/participantes", params={"mes": 3}, headers=recepcao).json()
+    assert [p["nome"] for p in marco["itens"]] == ["Ana Souza"] and marco["itens"][0]["mes_nascimento"] == 3
+    assert cliente.get(f"{base}/participantes", params={"mes": 13}, headers=recepcao).status_code == 422
+    resumo = cliente.get(f"{base}/resumo", headers=recepcao).json()
+    assert resumo["com_mes_nascimento"] == 2 and resumo["participantes"] == 4
+
+    # Completar CPF e nascimento de quem ja existia tambem traz o mes.
+    previa = _previa(cliente, auth, event_id, _csv([["Participante 1", "1", "Geral", "20/07/1980", cpf_valido(9)]]))
+    assert _confirmar(cliente, auth, event_id, previa["linhas"], atualizar_identificacao=True).status_code == 200
+    julho = cliente.get(f"{base}/participantes", params={"mes": 7}, headers=recepcao).json()
+    assert [p["matricula"] for p in julho["itens"]] == ["00001"]

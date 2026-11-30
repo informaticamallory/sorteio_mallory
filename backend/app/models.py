@@ -252,6 +252,10 @@ class Participant(Base):
         # CPF (codigo protegido) nunca se repete no evento. Varios NULL sao permitidos.
         Index("uq_participante_cpf_evento", "event_id", "cpf_hash", unique=True),
         Index("ix_participante_matricula_normalizada", "event_id", "matricula_normalizada"),
+        CheckConstraint(
+            "mes_nascimento IS NULL OR (mes_nascimento >= 1 AND mes_nascimento <= 12)",
+            name="ck_participants_mes_nascimento",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -271,6 +275,9 @@ class Participant(Base):
     # repetido). Sem a chave, os codigos nao revelam nada.
     identificacao_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     cpf_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # So o MES de nascimento (1-12), para o filtro de aniversariantes do
+    # Credenciamento (decisao do cliente, 30/11/2026). Dia e ano nunca.
+    mes_nascimento: Mapped[int | None] = mapped_column(Integer, nullable=True)
     setor: Mapped[str] = mapped_column(String(160), default="")
     foto_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # Texto (nao inteiro) para preservar zeros e prefixos impressos na pulseira.

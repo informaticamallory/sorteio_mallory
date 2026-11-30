@@ -396,6 +396,8 @@ class LinhaImportacao(BaseModel):
     # Codigos HMAC calculados no servidor (ver services/identificacao.py).
     codigo_identificacao: str | None = None
     codigo_cpf: str | None = None
+    # So o mes de nascimento (1-12), para o filtro de aniversariantes.
+    mes_nascimento: int | None = None
 
 
 class PreviaImportacao(BaseModel):
@@ -413,6 +415,7 @@ CODIGO_RE = re.compile(r"^[0-9a-f]{64}$")
 class LinhaConfirmacaoIn(ParticipanteIn):
     codigo_identificacao: str | None = None
     codigo_cpf: str | None = None
+    mes_nascimento: int | None = Field(default=None, ge=1, le=12)
 
     @field_validator("codigo_identificacao", "codigo_cpf")
     @classmethod
@@ -794,6 +797,8 @@ class CredenciamentoResumoOut(BaseModel):
     com_pulseira: int
     sem_pulseira: int
     com_conta: int
+    # Participantes com mes de aniversario (para o filtro do Credenciamento).
+    com_mes_nascimento: int = 0
 
 
 class CredenciadoOut(BaseModel):
@@ -807,6 +812,7 @@ class CredenciadoOut(BaseModel):
     presente: bool
     participando: bool
     tem_conta: bool
+    mes_nascimento: int | None = None
 
 
 class PaginaCredenciadosOut(BaseModel):
