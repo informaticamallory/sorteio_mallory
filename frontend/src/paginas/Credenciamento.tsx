@@ -210,6 +210,9 @@ export default function Credenciamento() {
     }
   }
 
+  // Presença de todos: admin e Organizador, com a lista carregada e não vazia.
+  const podeMassa = pode('gerenciar_participantes') && !!pagina && pagina.total > 0
+
   const descricaoFiltro = [
     texto.trim() ? `busca “${texto.trim()}”` : null,
     situacao === 'presentes' ? 'presentes' : situacao === 'ausentes' ? 'ainda não chegaram' : null,
@@ -275,40 +278,61 @@ export default function Credenciamento() {
               {s.rotulo}
             </button>
           ))}
-          <label htmlFor="filtro-mes" className="sr-only">
-            Mês de aniversário
-          </label>
-          <select
-            id="filtro-mes"
-            className={`campo h-9 w-auto py-1 text-sm ${mes ? 'border-marca-400 bg-marca-50 font-semibold text-marca-800' : ''}`}
-            value={mes}
-            onChange={(e) => {
-              setMes(e.target.value)
-              setNumeroPagina(1)
-            }}
-          >
-            <option value="">Aniversário: todos os meses</option>
-            {MESES.map((nome, i) => (
-              <option key={nome} value={String(i + 1)}>
-                Aniversariantes de {nome.toLowerCase()}
-              </option>
-            ))}
-          </select>
         </div>
-        {pode('gerenciar_participantes') && pagina && pagina.total > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 xl:col-span-2">
-            <span className="text-xs text-slate-500">
+        {/* Mês de aniversário e presença de todos: lado a lado (no celular, em 3 colunas). */}
+        <div className="space-y-2 border-t border-slate-100 pt-3 xl:col-span-2">
+          {podeMassa && (
+            <p className="text-xs text-slate-500">
               Lista atual: {pagina.total} participante(s){descricaoFiltro ? ` (${descricaoFiltro})` : ''}
-            </span>
-            <span className="flex-1" />
-            <button type="button" className="btn-neutro h-9 px-3 text-sm" onClick={() => void prepararMassa(false)}>
-              Desfazer presença de todos
-            </button>
-            <button type="button" className="btn-primario h-9 px-3 text-sm" onClick={() => void prepararMassa(true)}>
-              <Icone nome="check" className="h-4 w-4" /> Confirmar presença de todos
-            </button>
+            </p>
+          )}
+          <div className={podeMassa ? 'grid grid-cols-3 gap-2 sm:flex sm:items-center' : 'flex items-center gap-2'}>
+            <label htmlFor="filtro-mes" className="hidden shrink-0 text-sm text-slate-600 sm:block">
+              Aniversário
+            </label>
+            <select
+              id="filtro-mes"
+              aria-label="Mês de aniversário"
+              className={`campo h-10 min-w-0 px-2 text-sm sm:w-48 sm:px-3 ${
+                mes ? 'border-marca-400 bg-marca-50 font-semibold text-marca-800' : ''
+              }`}
+              value={mes}
+              onChange={(e) => {
+                setMes(e.target.value)
+                setNumeroPagina(1)
+              }}
+            >
+              <option value="">Mês</option>
+              {MESES.map((nome, i) => (
+                <option key={nome} value={String(i + 1)}>
+                  {nome}
+                </option>
+              ))}
+            </select>
+            {podeMassa && (
+              <>
+                <span className="hidden flex-1 sm:block" />
+                <button
+                  type="button"
+                  className="btn-neutro h-10 justify-center px-2 text-xs leading-tight sm:px-3 sm:text-sm"
+                  onClick={() => void prepararMassa(false)}
+                >
+                  <span className="sm:hidden">Desfazer todos</span>
+                  <span className="hidden sm:inline">Desfazer presença de todos</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-primario h-10 justify-center px-2 text-xs leading-tight sm:px-3 sm:text-sm"
+                  onClick={() => void prepararMassa(true)}
+                >
+                  <Icone nome="check" className="hidden h-4 w-4 sm:block" />
+                  <span className="sm:hidden">Confirmar todos</span>
+                  <span className="hidden sm:inline">Confirmar presença de todos</span>
+                </button>
+              </>
+            )}
           </div>
-        )}
+        </div>
         {mes && resumo && (resumo.com_mes_nascimento ?? 0) < resumo.participantes && (
           <p className="text-xs text-amber-800 xl:col-span-2">
             {resumo.com_mes_nascimento ?? 0} de {resumo.participantes} participantes têm o mês de aniversário. Para
