@@ -128,6 +128,7 @@ MATRIZ: dict[tuple[str, str], set[str]] = {
     # credenciamento (admin, RH e Recepcao)
     ("GET", f"{E}/credenciamento/resumo"): {A, O, R},
     ("GET", f"{E}/credenciamento/participantes"): {A, O, R},
+    ("POST", f"{E}/credenciamento/presenca-em-massa"): {A, O},
     # pulseira e liberar novo cadastro: so o admin
     ("POST", f"{E}/credenciamento/participantes/{{participant_id}}/pulseira"): {A},
     ("POST", f"{E}/credenciamento/participantes/{{participant_id}}/liberar-cadastro"): {A},

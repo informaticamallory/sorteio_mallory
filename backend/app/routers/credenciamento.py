@@ -21,6 +21,8 @@ from ..schemas import (
     CredenciamentoResumoOut,
     LiberarCadastroIn,
     PaginaCredenciadosOut,
+    PresencaEmMassaIn,
+    PresencaEmMassaOut,
     PulseiraCredenciamentoIn,
 )
 from ..services import autocadastro as servico
@@ -33,6 +35,22 @@ ACOMPANHAR = requer(Permissao.ACOMPANHAR_CREDENCIAMENTO)
 # Presenca (AUXILIAR_CREDENCIAMENTO) fica na rota de participantes.
 # Pulseira e liberar novo cadastro: so o admin (a equipe so confirma presenca).
 ADMINISTRAR = exigir_permissao(Permissao.ADMINISTRAR_CREDENCIAMENTO)
+# Presenca de toda a lista filtrada de uma vez: admin e Organizador - RH.
+EM_MASSA = exigir_permissao(Permissao.GERENCIAR_PARTICIPANTES)
+
+
+def _condicoes(evento: Event, q: str, situacao: str, mes: int | None) -> list:
+    """Filtros da lista do Credenciamento (busca, aba e mes de aniversario)."""
+    condicoes = [Participant.event_id == evento.id, *condicao_busca_participante(q.strip())]
+    if situacao == "presentes":
+        condicoes.append(Participant.presente.is_(True))
+    elif situacao == "ausentes":
+        condicoes.append(Participant.presente.is_(False))
+    elif situacao == "sem_pulseira":
+        condicoes.append(Participant.pulseira.is_(None))
+    if mes is not None:
+        condicoes.append(Participant.mes_nascimento == mes)
+    return condicoes
 
 
 def _saida(p: Participant) -> CredenciadoOut:
@@ -86,15 +104,7 @@ def listar(
     evento: Event = Depends(evento_atual),
     db: Session = Depends(get_db),
 ) -> PaginaCredenciadosOut:
-    condicoes = [Participant.event_id == evento.id, *condicao_busca_participante(q.strip())]
-    if situacao == "presentes":
-        condicoes.append(Participant.presente.is_(True))
-    elif situacao == "ausentes":
-        condicoes.append(Participant.presente.is_(False))
-    elif situacao == "sem_pulseira":
-        condicoes.append(Participant.pulseira.is_(None))
-    if mes is not None:
-        condicoes.append(Participant.mes_nascimento == mes)
+    condicoes = _condicoes(evento, q, situacao, mes)
 
     total = db.scalar(select(func.count(Participant.id)).where(*condicoes)) or 0
     linhas = db.scalars(
@@ -110,6 +120,45 @@ def listar(
         pagina=pagina,
         paginas=max(1, math.ceil(total / por_pagina)),
     )
+
+
+@router.post("/presenca-em-massa", response_model=PresencaEmMassaOut)
+def presenca_em_massa(
+    dados: PresencaEmMassaIn,
+    evento: Event = Depends(evento_atual),
+    db: Session = Depends(get_db),
+    user: User = Depends(EM_MASSA),
+) -> PresencaEmMassaOut:
+    """Confirma ou desfaz a presenca de todos da lista filtrada, em todas as paginas.
+
+    So altera quem ainda nao esta na situacao pedida. Um registro na auditoria
+    com os filtros e a quantidade (e os ids alterados).
+    """
+    alvos = db.scalars(
+        select(Participant).where(
+            *_condicoes(evento, dados.q, dados.situacao, dados.mes),
+            Participant.presente.is_(not dados.presente),
+        )
+    ).all()
+    if dados.apenas_contar:
+        return PresencaEmMassaOut(alterados=len(alvos))
+    for p in alvos:
+        p.presente = dados.presente
+    db.add(
+        AuditLog(
+            event_id=evento.id,
+            usuario_id=user.id,
+            acao="presenca_em_massa",
+            detalhes={
+                "presente": dados.presente,
+                "quantidade": len(alvos),
+                "filtros": {"q": dados.q.strip(), "situacao": dados.situacao, "mes": dados.mes},
+                "participantes": [p.id for p in alvos],
+            },
+        )
+    )
+    db.commit()
+    return PresencaEmMassaOut(alterados=len(alvos))
 
 
 @router.post("/participantes/{participant_id}/pulseira", response_model=CredenciadoOut)

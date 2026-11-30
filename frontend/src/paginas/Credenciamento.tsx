@@ -120,6 +120,10 @@ export default function Credenciamento() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [liberarDe, setLiberarDe] = useState<Credenciado | null>(null)
+  // Presença de toda a lista filtrada: quantos mudam, antes de confirmar.
+  const [emMassa, setEmMassa] = useState<{ presente: boolean; quantidade: number } | null>(null)
+  const [aplicando, setAplicando] = useState(false)
+  const [avisoMassa, setAvisoMassa] = useState('')
   const sequencia = useRef(0)
 
   const carregarResumo = useCallback(async () => {
@@ -164,6 +168,55 @@ export default function Credenciamento() {
       setErro(e instanceof Error ? e.message : 'Falha ao registrar presença')
     }
   }
+
+  const filtrosMassa = () => ({ q: texto.trim(), situacao, mes: mes ? Number(mes) : null })
+
+  async function prepararMassa(presente: boolean) {
+    setErro('')
+    setAvisoMassa('')
+    try {
+      const { alterados } = await requisitar<{ alterados: number }>(`${base}/presenca-em-massa`, {
+        metodo: 'POST',
+        corpo: { presente, ...filtrosMassa(), apenas_contar: true },
+      })
+      if (alterados === 0) {
+        setAvisoMassa(presente ? 'Todos da lista já estão com presença confirmada.' : 'Ninguém da lista está com presença confirmada.')
+        return
+      }
+      setEmMassa({ presente, quantidade: alterados })
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Falha ao contar a lista')
+    }
+  }
+
+  async function aplicarMassa() {
+    if (!emMassa) return
+    setAplicando(true)
+    try {
+      const { alterados } = await requisitar<{ alterados: number }>(`${base}/presenca-em-massa`, {
+        metodo: 'POST',
+        corpo: { presente: emMassa.presente, ...filtrosMassa() },
+      })
+      setAvisoMassa(
+        emMassa.presente ? `Presença confirmada para ${alterados} participante(s).` : `Presença desfeita para ${alterados} participante(s).`,
+      )
+      setEmMassa(null)
+      await Promise.all([carregar(), carregarResumo()])
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Falha ao alterar a presença')
+      setEmMassa(null)
+    } finally {
+      setAplicando(false)
+    }
+  }
+
+  const descricaoFiltro = [
+    texto.trim() ? `busca “${texto.trim()}”` : null,
+    situacao === 'presentes' ? 'presentes' : situacao === 'ausentes' ? 'ainda não chegaram' : null,
+    mes ? `aniversariantes de ${MESES[Number(mes) - 1].toLowerCase()}` : null,
+  ]
+    .filter(Boolean)
+    .join(', ')
 
   // Equipe: só confirma e desfaz presença. Liberar novo cadastro é do admin.
   const auxilia = pode('auxiliar_credenciamento')
@@ -242,6 +295,20 @@ export default function Credenciamento() {
             ))}
           </select>
         </div>
+        {pode('gerenciar_participantes') && pagina && pagina.total > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 xl:col-span-2">
+            <span className="text-xs text-slate-500">
+              Lista atual: {pagina.total} participante(s){descricaoFiltro ? ` (${descricaoFiltro})` : ''}
+            </span>
+            <span className="flex-1" />
+            <button type="button" className="btn-neutro h-9 px-3 text-sm" onClick={() => void prepararMassa(false)}>
+              Desfazer presença de todos
+            </button>
+            <button type="button" className="btn-primario h-9 px-3 text-sm" onClick={() => void prepararMassa(true)}>
+              <Icone nome="check" className="h-4 w-4" /> Confirmar presença de todos
+            </button>
+          </div>
+        )}
         {mes && resumo && (resumo.com_mes_nascimento ?? 0) < resumo.participantes && (
           <p className="text-xs text-amber-800 xl:col-span-2">
             {resumo.com_mes_nascimento ?? 0} de {resumo.participantes} participantes têm o mês de aniversário. Para
@@ -251,6 +318,36 @@ export default function Credenciamento() {
       </section>
 
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      {avisoMassa && <Aviso tipo="sucesso">{avisoMassa}</Aviso>}
+
+      <Modal
+        titulo={emMassa?.presente ? 'Confirmar presença de todos' : 'Desfazer presença de todos'}
+        aberto={emMassa !== null}
+        aoFechar={() => setEmMassa(null)}
+      >
+        {emMassa && (
+          <div className="space-y-4">
+            <Aviso tipo="atencao">
+              {emMassa.presente ? 'Confirmar' : 'Desfazer'} a presença de <strong>{emMassa.quantidade}</strong>{' '}
+              participante(s) da lista atual{descricaoFiltro ? ` (${descricaoFiltro})` : ' (todos do evento)'}, em
+              todas as páginas? Fica registrado na auditoria.
+            </Aviso>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-neutro" onClick={() => setEmMassa(null)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className={emMassa.presente ? 'btn-primario' : 'btn-perigo'}
+                disabled={aplicando}
+                onClick={() => void aplicarMassa()}
+              >
+                {aplicando ? 'Aplicando...' : emMassa.presente ? `Confirmar ${emMassa.quantidade}` : `Desfazer ${emMassa.quantidade}`}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {pagina === null ? (
         <Carregando />

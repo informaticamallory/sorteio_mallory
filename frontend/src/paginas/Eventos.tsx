@@ -17,6 +17,8 @@ export default function Eventos() {
   const [criando, setCriando] = useState(false)
   const [nome, setNome] = useState('')
   const [empresa, setEmpresa] = useState('')
+  // Evento novo a partir de outro: participantes e configuração.
+  const [copiarDe, setCopiarDe] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [editando, setEditando] = useState<{ id: number; nome: string; empresa: string; teste: boolean } | null>(null)
   const [excluindo, setExcluindo] = useState<Evento | null>(null)
@@ -112,7 +114,11 @@ export default function Eventos() {
     try {
       const evento = await requisitar<Evento>('/api/events', {
         metodo: 'POST',
-        corpo: { nome: nome.trim(), empresa_nome: empresa.trim() },
+        corpo: {
+          nome: nome.trim(),
+          empresa_nome: empresa.trim(),
+          ...(copiarDe ? { copiar_de: Number(copiarDe) } : {}),
+        },
       })
       navegar(`/eventos/${evento.id}/configuracao`)
     } catch (erroCriar) {
@@ -443,6 +449,31 @@ export default function Eventos() {
               onChange={(e) => setEmpresa(e.target.value)}
             />
           </div>
+          {(eventos?.length ?? 0) > 0 && (
+            <div>
+              <label className="rotulo" htmlFor="copiar-de">
+                Copiar participantes e configuração de (opcional)
+              </label>
+              <select id="copiar-de" className="campo" value={copiarDe} onChange={(e) => setCopiarDe(e.target.value)}>
+                <option value="">Não copiar: evento em branco</option>
+                {(eventos ?? [])
+                  .filter((ev) => !ev.demo)
+                  .map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.nome}
+                      {ev.evento_teste ? ' (teste)' : ''}
+                    </option>
+                  ))}
+              </select>
+              {copiarDe && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Vão junto: participantes (nome, matrícula, setor, foto, CPF e nascimento protegidos, mês de
+                  aniversário e quem está fora do sorteio) e a configuração (telão, cores, som, textos e regras).
+                  Começam do zero: prêmios, sorteios, presença, pulseiras e o cadastro pelo celular.
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" className="btn-neutro" onClick={() => setCriando(false)}>
               Cancelar

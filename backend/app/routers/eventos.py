@@ -38,7 +38,7 @@ from ..schemas import (
 )
 from ..security import novo_token_telao
 from ..services.elegibilidade import participantes_elegiveis, resumo_regras
-from ..services import ambiente_teste, fotos_entrega
+from ..services import ambiente_teste, copia_evento, fotos_entrega
 from ..services.erros import RegraDeNegocio
 from ..services.telao import notificar_atualizacao
 
@@ -71,6 +71,12 @@ def criar(dados: EventoIn, db: Session = Depends(get_db), user: User = Depends(C
     # Evento de demonstracao (dados ficticios) continua so com o admin.
     if dados.demo and not tem_permissao(user, Permissao.GERENCIAR_EVENTOS):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Só o administrador cria evento de demonstração.")
+    origem = None
+    if dados.copiar_de is not None:
+        origem = db.get(Event, dados.copiar_de)
+        # Evento de teste so existe para o admin (mesma resposta de inexistente).
+        if origem is None or (origem.evento_teste and not ve_evento_de_teste(user)):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Evento de origem não encontrado")
     evento = Event(
         nome=dados.nome.strip(),
         empresa_nome=dados.empresa_nome.strip(),
@@ -80,7 +86,10 @@ def criar(dados: EventoIn, db: Session = Depends(get_db), user: User = Depends(C
     db.add(evento)
     db.flush()
     db.add(DisplayState(event_id=evento.id, versao=1))
-    db.add(AuditLog(event_id=evento.id, usuario_id=user.id, acao="evento_criado", detalhes={}))
+    detalhes: dict = {}
+    if origem is not None:
+        detalhes = copia_evento.copiar(db, origem, evento)
+    db.add(AuditLog(event_id=evento.id, usuario_id=user.id, acao="evento_criado", detalhes=detalhes))
     db.commit()
     db.refresh(evento)
     return evento

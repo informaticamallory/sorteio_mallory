@@ -157,6 +157,9 @@ class EventoIn(BaseModel):
     nome: str = Field(min_length=1, max_length=200)
     empresa_nome: str = ""
     demo: bool = False
+    # Evento novo a partir de outro: copia os participantes e a configuracao
+    # (premios, sorteios, presenca, pulseiras e cadastros comecam do zero).
+    copiar_de: int | None = None
 
 
 class ExcluirEventoIn(BaseModel):
@@ -834,6 +837,21 @@ class PulseiraCredenciamentoIn(BaseModel):
         if normalizada is None:
             raise ValueError("informe o numero da pulseira")
         return normalizada
+
+
+class PresencaEmMassaIn(BaseModel):
+    """Confirma ou desfaz a presenca de TODOS da lista filtrada (todas as paginas)."""
+
+    presente: bool
+    q: str = Field(default="", max_length=120)
+    situacao: str = Field(default="todos", pattern="^(todos|presentes|ausentes|sem_pulseira)$")
+    mes: int | None = Field(default=None, ge=1, le=12)
+    # So conta quantos mudariam (para a confirmacao na tela); nao altera nada.
+    apenas_contar: bool = False
+
+
+class PresencaEmMassaOut(BaseModel):
+    alterados: int
 
 
 class LiberarCadastroIn(BaseModel):
