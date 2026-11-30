@@ -10,9 +10,14 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import evento_atual, exigir_permissao, requer
 from ..permissoes import Permissao
-from ..models import AuditLog, Draw, Event, StatusSorteio, User
+from ..models import AuditLog, Draw, Event, Participant, StatusSorteio, User
 from ..schemas import SorteioOut
-from ..services.exportacao import resultados_csv, resultados_xlsx
+from ..services.exportacao import (
+    nao_sorteados_csv,
+    nao_sorteados_xlsx,
+    resultados_csv,
+    resultados_xlsx,
+)
 from ..services.sorteio import serializar_sorteio
 
 router = APIRouter(prefix="/api/events/{event_id}/relatorio", tags=["relatorio"])
@@ -101,6 +106,94 @@ def exportar_xlsx(
         headers={
             "Content-Disposition": f'attachment; filename="{_nome_arquivo(evento, "xlsx")}"'
         },
+    )
+
+
+def _nao_sorteados(db: Session, evento: Event) -> list[dict]:
+    """Presentes, participando do sorteio e sem premio VALIDO no evento.
+
+    Quem teve o premio anulado (e nao ganhou outro) entra na lista, marcado.
+    """
+    com_premio = select(Draw.participant_id).where(
+        Draw.event_id == evento.id, Draw.status == StatusSorteio.VALIDO.value
+    )
+    anulados = set(
+        db.scalars(
+            select(Draw.participant_id).where(
+                Draw.event_id == evento.id, Draw.status == StatusSorteio.ANULADO.value
+            )
+        ).all()
+    )
+    pessoas = db.scalars(
+        select(Participant)
+        .where(
+            Participant.event_id == evento.id,
+            Participant.presente.is_(True),
+            Participant.participando.is_(True),
+            Participant.id.not_in(com_premio),
+        )
+        .order_by(Participant.nome_busca, Participant.id)
+    ).all()
+    return [
+        {
+            "id": p.id,
+            "nome": p.nome,
+            "matricula": p.matricula,
+            "setor": p.setor,
+            "pulseira": p.pulseira,
+            "teve_premio_anulado": p.id in anulados,
+        }
+        for p in pessoas
+    ]
+
+
+@router.get("/nao-sorteados", dependencies=requer(Permissao.CONSULTAR_RELATORIOS))
+def listar_nao_sorteados(
+    evento: Event = Depends(evento_atual), db: Session = Depends(get_db)
+) -> list[dict]:
+    return _nao_sorteados(db, evento)
+
+
+@router.get("/nao-sorteados/export.csv")
+def exportar_nao_sorteados_csv(
+    evento: Event = Depends(evento_atual),
+    db: Session = Depends(get_db),
+    user: User = Depends(EXPORTAR),
+) -> Response:
+    return _exportar_nao_sorteados(db, evento, user, "csv")
+
+
+@router.get("/nao-sorteados/export.xlsx")
+def exportar_nao_sorteados_xlsx(
+    evento: Event = Depends(evento_atual),
+    db: Session = Depends(get_db),
+    user: User = Depends(EXPORTAR),
+) -> Response:
+    return _exportar_nao_sorteados(db, evento, user, "xlsx")
+
+
+def _exportar_nao_sorteados(db: Session, evento: Event, user: User, formato: str) -> Response:
+    itens = _nao_sorteados(db, evento)
+    if formato == "csv":
+        conteudo = nao_sorteados_csv(itens)
+        tipo = "text/csv; charset=utf-8"
+    else:
+        conteudo = nao_sorteados_xlsx(itens, evento.fuso_horario, evento.nome)
+        tipo = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    db.add(
+        AuditLog(
+            event_id=evento.id,
+            usuario_id=user.id,
+            acao="relatorio_exportado",
+            detalhes={"formato": formato, "filtro": "nao_sorteados", "total": len(itens)},
+        )
+    )
+    db.commit()
+    nome = _nome_arquivo(evento, formato).replace("sorteio-", "nao-sorteados-", 1)
+    return Response(
+        content=conteudo,
+        media_type=tipo,
+        headers={"Content-Disposition": f'attachment; filename="{nome}"'},
     )
 
 

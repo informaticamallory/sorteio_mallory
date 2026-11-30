@@ -59,6 +59,65 @@ def test_exportacao_csv_e_xlsx(cliente, auth):
     assert "evento" in wb.sheetnames
 
 
+def test_nao_sorteados_so_presentes_participando_sem_premio_valido(cliente, auth):
+    from app.database import session_scope
+    from app.models import AuditLog, Participant
+
+    # 6 participantes, 5 presentes (o 6o ausente); o 5o fica fora do sorteio.
+    event_id, participantes, unidades = montar_evento(participantes=6, presentes=5, quantidade_premio=2)
+    with session_scope() as db:
+        db.get(Participant, participantes[4]).participando = False
+
+    ganhou = cliente.post(
+        f"/api/events/{event_id}/sorteio",
+        json={"prize_unit_id": unidades[0], "idempotency_key": "nao-sorteado-1"},
+        headers=auth,
+    ).json()
+    anulado = cliente.post(
+        f"/api/events/{event_id}/sorteio",
+        json={"prize_unit_id": unidades[1], "idempotency_key": "nao-sorteado-2"},
+        headers=auth,
+    ).json()
+    resposta = cliente.post(
+        f"/api/events/{event_id}/sorteios/{anulado['id']}/anular",
+        json={"motivo": "Teste de anulacao", "tipo": "outro"},
+        headers=auth,
+    )
+    assert resposta.status_code == 200, resposta.text
+
+    lista = cliente.get(f"/api/events/{event_id}/relatorio/nao-sorteados", headers=auth).json()
+    ids = {item["id"] for item in lista}
+    # Fora: quem ganhou, o ausente e quem esta fora do sorteio.
+    assert ganhou["ganhador_id"] not in ids
+    assert participantes[4] not in ids
+    assert participantes[5] not in ids
+    # Dentro: quem teve o premio anulado (marcado) e os demais presentes.
+    assert anulado["ganhador_id"] in ids
+    marcados = {item["id"] for item in lista if item["teve_premio_anulado"]}
+    assert marcados == {anulado["ganhador_id"]}
+    assert len(lista) == 3
+
+    csv = cliente.get(f"/api/events/{event_id}/relatorio/nao-sorteados/export.csv", headers=auth)
+    assert csv.status_code == 200
+    assert "nao-sorteados-" in csv.headers["content-disposition"]
+    linhas = csv.content.decode("utf-8-sig").strip().splitlines()
+    assert linhas[0].startswith("nome;matricula")
+    assert len(linhas) == 4
+
+    xlsx = cliente.get(f"/api/events/{event_id}/relatorio/nao-sorteados/export.xlsx", headers=auth)
+    assert xlsx.status_code == 200
+    assert load_workbook(io.BytesIO(xlsx.content))["nao_sorteados"].max_row == 4
+
+    with session_scope() as db:
+        filtros = [
+            linha.detalhes.get("filtro")
+            for linha in db.query(AuditLog).filter(
+                AuditLog.event_id == event_id, AuditLog.acao == "relatorio_exportado"
+            )
+        ]
+    assert filtros.count("nao_sorteados") == 2
+
+
 def test_resumo_do_evento(cliente, auth):
     event_id, _, unidades = montar_evento(participantes=10, presentes=7, quantidade_premio=3)
     sorteio = cliente.post(

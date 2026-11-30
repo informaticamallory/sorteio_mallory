@@ -10,19 +10,34 @@ const FILTROS = [
   { valor: 'pendentes', rotulo: 'Pendentes' },
   { valor: 'entregues', rotulo: 'Entregues' },
   { valor: 'anulados', rotulo: 'Anulados' },
+  { valor: 'nao_sorteados', rotulo: 'Não sorteados' },
 ]
+
+// Presentes, participando do sorteio e sem prêmio válido no evento.
+interface NaoSorteado {
+  id: number
+  nome: string
+  matricula: string
+  setor: string
+  pulseira: string | null
+  teve_premio_anulado: boolean
+}
 
 export default function Relatorio() {
   const { evento, resumo, recarregarResumo } = usePainel()
   const [lista, setLista] = useState<Sorteio[] | null>(null)
+  const [naoSorteados, setNaoSorteados] = useState<NaoSorteado[] | null>(null)
   const [filtro, setFiltro] = useState('todos')
   const [erro, setErro] = useState('')
+  const vendoNaoSorteados = filtro === 'nao_sorteados'
 
   const carregar = useCallback(async () => {
     try {
-      setLista(
-        await requisitar<Sorteio[]>(`/api/events/${evento.id}/relatorio?filtro=${filtro}`),
-      )
+      if (filtro === 'nao_sorteados') {
+        setNaoSorteados(await requisitar<NaoSorteado[]>(`/api/events/${evento.id}/relatorio/nao-sorteados`))
+      } else {
+        setLista(await requisitar<Sorteio[]>(`/api/events/${evento.id}/relatorio?filtro=${filtro}`))
+      }
       setErro('')
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Falha ao carregar o relatório')
@@ -37,10 +52,17 @@ export default function Relatorio() {
   async function exportar(formato: 'csv' | 'xlsx') {
     setErro('')
     try {
-      await baixarArquivo(
-        `/api/events/${evento.id}/relatorio/export.${formato}?filtro=${filtro}`,
-        `resultados.${formato}`,
-      )
+      if (vendoNaoSorteados) {
+        await baixarArquivo(
+          `/api/events/${evento.id}/relatorio/nao-sorteados/export.${formato}`,
+          `nao-sorteados.${formato}`,
+        )
+      } else {
+        await baixarArquivo(
+          `/api/events/${evento.id}/relatorio/export.${formato}?filtro=${filtro}`,
+          `resultados.${formato}`,
+        )
+      }
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Falha ao exportar')
     }
@@ -94,7 +116,48 @@ export default function Relatorio() {
         </div>
       </div>
 
-      {lista === null ? (
+      {vendoNaoSorteados ? (
+        naoSorteados === null ? (
+          <Carregando />
+        ) : (
+          <>
+            <p className="text-sm text-slate-600">
+              <strong className="tabular-nums">{naoSorteados.length}</strong> participante(s) presentes, no sorteio e
+              sem prêmio válido. Ausentes e quem está fora do sorteio não entram nesta lista.
+            </p>
+            {naoSorteados.length === 0 ? (
+              <Vazio titulo="Todos os presentes já foram sorteados" />
+            ) : (
+              <div className="cartao overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2">Nome</th>
+                      <th className="px-3 py-2">Matrícula</th>
+                      <th className="px-3 py-2">Setor</th>
+                      <th className="px-3 py-2">Pulseira</th>
+                      <th className="px-3 py-2">Observação</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {naoSorteados.map((p) => (
+                      <tr key={p.id}>
+                        <td className="px-3 py-2 font-medium">{p.nome}</td>
+                        <td className="px-3 py-2 font-mono text-xs">{p.matricula}</td>
+                        <td className="px-3 py-2 text-slate-600">{p.setor}</td>
+                        <td className="px-3 py-2 font-mono text-xs">{p.pulseira ?? '—'}</td>
+                        <td className="px-3 py-2 text-xs">
+                          {p.teve_premio_anulado && <span className="text-rose-700">Teve prêmio anulado</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )
+      ) : lista === null ? (
         <Carregando />
       ) : lista.length === 0 ? (
         <Vazio titulo="Nada a exibir com este filtro" />

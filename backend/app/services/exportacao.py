@@ -71,6 +71,51 @@ def _linha(item: dict, fuso_padrao: str) -> list:
     ]
 
 
+CABECALHO_NAO_SORTEADOS = ["nome", "matricula", "setor", "pulseira", "teve_premio_anulado"]
+
+
+def _linha_nao_sorteado(item: dict) -> list:
+    return [
+        item["nome"],
+        item["matricula"],
+        item["setor"],
+        item["pulseira"] or "",
+        "Sim" if item["teve_premio_anulado"] else "Não",
+    ]
+
+
+def nao_sorteados_csv(itens: list[dict]) -> bytes:
+    buffer = io.StringIO()
+    escritor = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
+    escritor.writerow(CABECALHO_NAO_SORTEADOS)
+    for item in itens:
+        escritor.writerow(_linha_nao_sorteado(item))
+    # BOM para o Excel abrir os acentos certos.
+    return ("﻿" + buffer.getvalue()).encode("utf-8")
+
+
+def nao_sorteados_xlsx(itens: list[dict], fuso: str, nome_evento: str) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "nao_sorteados"
+    ws.append(CABECALHO_NAO_SORTEADOS)
+    for item in itens:
+        ws.append(_linha_nao_sorteado(item))
+    for indice, largura in enumerate([36, 14, 24, 12, 20], start=1):
+        ws.column_dimensions[ws.cell(row=1, column=indice).column_letter].width = largura
+    ws.freeze_panes = "A2"
+
+    info = wb.create_sheet("evento")
+    info.append(["evento", nome_evento])
+    info.append(["lista", "Presentes, participando do sorteio, sem premio valido"])
+    info.append(["total", len(itens)])
+    info.append(["gerado_em", para_fuso(datetime.now(timezone.utc).replace(tzinfo=None), fuso)])
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
 def resultados_csv(itens: list[dict], fuso: str) -> bytes:
     buffer = io.StringIO()
     escritor = csv.writer(buffer, delimiter=";", lineterminator="\r\n")
