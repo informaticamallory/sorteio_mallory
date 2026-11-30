@@ -199,6 +199,21 @@ export default function Recepcao() {
     campo.current?.focus()
   }
 
+  /** Entrega confirmada: limpa o "Localizar ganhador" para atender o próximo. */
+  async function aposEntrega(texto: string) {
+    setAviso(texto)
+    setSelecionados({})
+    setVersao((v) => v + 1)
+    sequencia.current++ // descarta uma busca que ainda esteja em andamento
+    setQr(null)
+    setTexto('')
+    setResultado(null)
+    setSemPremio([])
+    setErro('')
+    await carregarResumo()
+    campo.current?.focus()
+  }
+
   function alternar(colaborador: number, sorteio: number) {
     setSelecionados((atual) => {
       const lista = atual[colaborador] ?? []
@@ -510,7 +525,7 @@ export default function Recepcao() {
         aoFechar={() => setAtendimento(null)}
         aoConcluir={async (texto) => {
           setAtendimento(null)
-          await aposOperacao(texto)
+          await aposEntrega(texto)
         }}
       />
       <ModalDesfazer
