@@ -134,6 +134,86 @@ export default function Eventos() {
     return <Navigate to={`/eventos/${eventos[0].id}`} replace />
   }
 
+  /** Nome do evento com as etiquetas (Demonstração, Teste). */
+  const nomeEvento = (evento: Evento) => (
+    <>
+      <Link to={`/eventos/${evento.id}`} className="font-medium text-slate-900 hover:text-marca-700 hover:underline">
+        {evento.nome}
+      </Link>
+      {evento.demo && (
+        <span className="etiqueta ml-2 bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200">Demonstração</span>
+      )}
+      {evento.evento_teste && (
+        <span
+          className="etiqueta ml-2 bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200"
+          title="Evento de teste: não aparece no portal do colaborador"
+        >
+          Teste
+        </span>
+      )}
+    </>
+  )
+
+  const botaoExcluir = (evento: Evento) =>
+    pode('gerenciar_eventos') && (
+      <button
+        type="button"
+        className="btn border border-rose-200 bg-white px-2.5 text-rose-700 hover:bg-rose-50"
+        title="Excluir evento (só sem sorteios)"
+        aria-label={`Excluir ${evento.nome}`}
+        onClick={() => setExcluindo(evento)}
+      >
+        <Icone nome="excluir" />
+      </button>
+    )
+
+  /** Telão, Editar e Ambiente de teste. No cartão do celular, com o texto e o Excluir no fim. */
+  const acoesEvento = (evento: Evento, cartao: boolean) => (
+    <>
+      {pode('controlar_telao') && (
+        <a href={`/telao/${evento.telao_token}`} target="_blank" rel="noreferrer" className="btn-sutil">
+          <Icone nome="telao" />
+          <span className={cartao ? '' : 'hidden sm:inline'}>Telão</span>
+        </a>
+      )}
+      {pode('configurar_evento') && (
+        <button
+          type="button"
+          className="btn-sutil"
+          title="Editar nome e empresa"
+          onClick={() =>
+            setEditando({
+              id: evento.id,
+              nome: evento.nome,
+              empresa: evento.empresa_nome ?? '',
+              teste: evento.evento_teste ?? false,
+            })
+          }
+        >
+          <Icone nome="editar" />
+          <span className={cartao ? '' : 'hidden sm:inline'}>Editar</span>
+        </button>
+      )}
+      {pode('gerenciar_eventos') && !evento.evento_teste && (
+        <button
+          type="button"
+          className="btn-sutil text-marca-700"
+          title="Cria uma cópia deste evento para ensaiar os sorteios (o evento real não muda)"
+          onClick={() => setCopiando(evento)}
+        >
+          <Icone nome="copiar" />
+          <span className={cartao ? '' : 'hidden 2xl:inline'}>Ambiente de teste</span>
+        </button>
+      )}
+      {cartao && (
+        <>
+          <span className="flex-1" />
+          {botaoExcluir(evento)}
+        </>
+      )}
+    </>
+  )
+
   const itens: ItemMenu[] = [{ para: '/eventos', rotulo: 'Eventos', icone: 'eventos', fim: true }]
   if (pode('acompanhar_credenciamento')) itens.push({ para: '/recepcao', rotulo: 'Check-in', icone: 'cracha' })
   if (pode('gerenciar_usuarios')) itens.push({ para: '/usuarios', rotulo: 'Usuários', icone: 'usuarios' })
@@ -163,105 +243,62 @@ export default function Eventos() {
             descricao="Crie o primeiro evento para começar a cadastrar participantes e prêmios."
           />
         ) : (
-          <div className="cartao overflow-x-auto">
+          <>
+            {/* Celular e tablet: um cartão por evento (a tabela não cabe na largura). */}
+            <ul className="space-y-2 md:hidden">
+              {eventos.map((evento) => (
+                <li key={evento.id} className="cartao p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">{nomeEvento(evento)}</div>
+                    <Link to={`/eventos/${evento.id}`} className="btn-neutro h-9 shrink-0 px-3">
+                      Abrir
+                    </Link>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {evento.empresa_nome || 'Sem empresa'} · criado em{' '}
+                    {new Date(`${evento.criado_em}Z`).toLocaleDateString('pt-BR')}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2">
+                    {acoesEvento(evento, true)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="cartao hidden overflow-x-auto md:block">
             <table className="tabela">
               <thead>
                 <tr>
                   <th>Evento</th>
-                  <th className="hidden sm:table-cell">Empresa</th>
-                  <th className="hidden md:table-cell">Criado em</th>
+                  <th>Empresa</th>
+                  <th className="hidden xl:table-cell">Criado em</th>
                   <th className="text-right">Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {eventos.map((evento) => (
                   <tr key={evento.id}>
-                    <td>
-                      <Link to={`/eventos/${evento.id}`} className="font-medium text-slate-900 hover:text-marca-700 hover:underline">
-                        {evento.nome}
-                      </Link>
-                      {evento.demo && (
-                        <span className="etiqueta ml-2 bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200">
-                          Demonstração
-                        </span>
-                      )}
-                      {evento.evento_teste && (
-                        <span
-                          className="etiqueta ml-2 bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200"
-                          title="Evento de teste: não aparece no portal do colaborador"
-                        >
-                          Teste
-                        </span>
-                      )}
-                    </td>
-                    <td className="hidden text-slate-600 sm:table-cell">{evento.empresa_nome || '—'}</td>
-                    <td className="hidden text-slate-600 md:table-cell">
+                    <td>{nomeEvento(evento)}</td>
+                    <td className="text-slate-600">{evento.empresa_nome || '—'}</td>
+                    <td className="hidden text-slate-600 xl:table-cell">
                       {new Date(`${evento.criado_em}Z`).toLocaleDateString('pt-BR')}
                     </td>
                     <td>
                       <div className="flex justify-end gap-1">
-                        {pode('controlar_telao') && (
-                          <a
-                            href={`/telao/${evento.telao_token}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn-sutil"
-                          >
-                            <Icone nome="telao" />
-                            <span className="hidden sm:inline">Telão</span>
-                          </a>
-                        )}
-                        {pode('configurar_evento') && (
-                          <button
-                            type="button"
-                            className="btn-sutil"
-                            title="Editar nome e empresa"
-                            onClick={() =>
-                              setEditando({
-                                id: evento.id,
-                                nome: evento.nome,
-                                empresa: evento.empresa_nome ?? '',
-                                teste: evento.evento_teste ?? false,
-                              })
-                            }
-                          >
-                            <Icone nome="editar" />
-                            <span className="hidden sm:inline">Editar</span>
-                          </button>
-                        )}
-                        {pode('gerenciar_eventos') && !evento.evento_teste && (
-                          <button
-                            type="button"
-                            className="btn-sutil text-marca-700"
-                            title="Cria uma cópia deste evento para ensaiar os sorteios (o evento real não muda)"
-                            onClick={() => setCopiando(evento)}
-                          >
-                            <Icone nome="copiar" />
-                            <span className="hidden lg:inline">Ambiente de teste</span>
-                          </button>
-                        )}
+                        {acoesEvento(evento, false)}
                         {/* A rota índice do evento abre a primeira tela do perfil. */}
                         <Link to={`/eventos/${evento.id}`} className="btn-neutro">
                           Abrir
                         </Link>
-                        {pode('gerenciar_eventos') && (
-                          <button
-                            type="button"
-                            className="btn border border-rose-200 bg-white px-2.5 text-rose-700 hover:bg-rose-50"
-                            title="Excluir evento (só sem sorteios)"
-                            aria-label={`Excluir ${evento.nome}`}
-                            onClick={() => setExcluindo(evento)}
-                          >
-                            <Icone nome="excluir" />
-                          </button>
-                        )}
+                        {botaoExcluir(evento)}
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 
