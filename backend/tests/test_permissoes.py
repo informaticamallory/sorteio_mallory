@@ -54,6 +54,7 @@ def test_operador_de_sorteio_conforme_especificacao():
 def test_organizador_rh_configura_o_evento_mas_nao_administra():
     assert tem_permissao(
         "ORGANIZADOR",
+        Permissao.CRIAR_EVENTOS,
         Permissao.CONFIGURAR_EVENTO,
         Permissao.GERENCIAR_PARTICIPANTES,
         Permissao.CADASTRAR_PREMIOS,
@@ -67,7 +68,7 @@ def test_organizador_rh_configura_o_evento_mas_nao_administra():
     )
     for proibida in (
         Permissao.GERENCIAR_USUARIOS,
-        Permissao.GERENCIAR_EVENTOS,  # criar eventos / configuracao global
+        Permissao.GERENCIAR_EVENTOS,  # excluir, evento/ambiente de teste, demonstracao
         Permissao.ANULAR_RESULTADO,
         Permissao.VISUALIZAR_AUDITORIA,
         Permissao.CONTROLAR_SORTEIO,  # so com "pode operar sorteios"

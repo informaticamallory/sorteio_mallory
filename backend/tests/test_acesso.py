@@ -35,7 +35,7 @@ MATRIZ: dict[tuple[str, str], set[str]] = {
     ("POST", "/api/auth/encerrar-sessoes"): TODOS,
     # eventos: criar e configuracao global so o admin; configurar o evento, admin e RH
     ("GET", "/api/events"): EQUIPE,
-    ("POST", "/api/events"): {A},
+    ("POST", "/api/events"): {A, O},
     ("GET", E): EQUIPE,
     ("PATCH", E): {A, O},
     ("DELETE", E): {A},  # apagar o evento: so o admin (com sorteio, so evento de teste)

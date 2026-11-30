@@ -44,7 +44,8 @@ from ..services.telao import notificar_atualizacao
 
 router = APIRouter(prefix="/api/events", tags=["eventos"])
 
-GERENCIAR = exigir_permissao(Permissao.GERENCIAR_EVENTOS)  # criar eventos (admin)
+GERENCIAR = exigir_permissao(Permissao.GERENCIAR_EVENTOS)  # excluir, testes, demonstracao (admin)
+CRIAR = exigir_permissao(Permissao.CRIAR_EVENTOS)  # criar evento (admin e RH)
 CONFIGURAR = exigir_permissao(Permissao.CONFIGURAR_EVENTO)  # configurar o evento (admin e RH)
 DEFINIR_REGRAS = exigir_permissao(Permissao.DEFINIR_REGRAS)
 VISUALIZAR = requer(Permissao.VISUALIZAR_EVENTO)
@@ -66,7 +67,10 @@ def listar(db: Session = Depends(get_db), user: User = Depends(usuario_interno))
 
 
 @router.post("", response_model=EventoOut, status_code=status.HTTP_201_CREATED)
-def criar(dados: EventoIn, db: Session = Depends(get_db), user: User = Depends(GERENCIAR)) -> Event:
+def criar(dados: EventoIn, db: Session = Depends(get_db), user: User = Depends(CRIAR)) -> Event:
+    # Evento de demonstracao (dados ficticios) continua so com o admin.
+    if dados.demo and not tem_permissao(user, Permissao.GERENCIAR_EVENTOS):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Só o administrador cria evento de demonstração.")
     evento = Event(
         nome=dados.nome.strip(),
         empresa_nome=dados.empresa_nome.strip(),

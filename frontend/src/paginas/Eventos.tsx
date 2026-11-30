@@ -124,7 +124,7 @@ export default function Eventos() {
 
   // Equipe que não administra eventos e só tem um evento: vai direto à
   // própria tela (Operador -> Sorteio, Recepção -> Credenciamento).
-  if (eventos?.length === 1 && !pode('gerenciar_eventos') && !pediuLista) {
+  if (eventos?.length === 1 && !pode('criar_eventos') && !pediuLista) {
     return <Navigate to={`/eventos/${eventos[0].id}`} replace />
   }
 
@@ -138,7 +138,7 @@ export default function Eventos() {
       titulo="Eventos"
       subtitulo={usuario ? `${usuario.nome} · ${ROTULO_PAPEL[usuario.papel]}` : undefined}
       acoes={
-        pode('gerenciar_eventos') && (
+        pode('criar_eventos') && (
           <button type="button" className="btn-primario" onClick={() => setCriando(true)}>
             Novo evento
           </button>

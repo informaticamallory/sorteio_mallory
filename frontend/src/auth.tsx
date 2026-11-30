@@ -8,6 +8,7 @@ import type { Papel, Usuario } from './types'
 export type Permissao =
   | 'visualizar_evento'
   | 'gerenciar_eventos'
+  | 'criar_eventos'
   | 'configurar_evento'
   | 'desfazer_entrega'
   | 'gerenciar_usuarios'

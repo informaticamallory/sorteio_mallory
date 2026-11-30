@@ -105,3 +105,20 @@ def test_evento_de_teste_com_sorteios_e_apagado_pelo_admin_com_tudo_dele(cliente
         # O evento real continua intacto.
         assert db.get(Event, real_id) is not None
         assert db.scalar(select(func.count(Draw.id)).where(Draw.event_id == real_id)) == 1
+
+
+def test_organizador_cria_evento_mas_nao_demonstracao_nem_exclui(cliente, auth):
+    organizador = cabecalho(conta("ORGANIZADOR", login="rh-cria-evento"))
+    criado = cliente.post("/api/events", json={"nome": "Festa de fim de ano", "empresa_nome": "Mallory"}, headers=organizador)
+    assert criado.status_code == 201, criado.text
+    novo = criado.json()
+    assert novo["demo"] is False and novo["evento_teste"] is False
+    # Ja configura o evento que criou.
+    assert cliente.patch(f"/api/events/{novo['id']}", json={"telao_subtitulo": "Sorteio"}, headers=organizador).status_code == 200
+
+    demo = cliente.post("/api/events", json={"nome": "Demo", "demo": True}, headers=organizador)
+    assert demo.status_code == 403
+    assert _apagar(cliente, organizador, novo["id"], "Festa de fim de ano").status_code == 403
+    # Recepcao continua sem criar.
+    recepcao = cabecalho(conta("RECEPCAO", login="recepcao-nao-cria"))
+    assert cliente.post("/api/events", json={"nome": "X"}, headers=recepcao).status_code == 403

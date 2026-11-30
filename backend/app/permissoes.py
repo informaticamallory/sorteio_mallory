@@ -21,9 +21,12 @@ from .models import Papel
 class Permissao(str, enum.Enum):
     # Leitura basica do evento (nome, regras, resumo), comum a equipe interna.
     VISUALIZAR_EVENTO = "visualizar_evento"
-    # Administracao. GERENCIAR_EVENTOS = criar eventos (configuracao global);
-    # CONFIGURAR_EVENTO = configurar o evento (identidade, cadastro, QR, telao).
+    # Administracao. GERENCIAR_EVENTOS = administrar eventos (excluir, evento e
+    # ambiente de teste, demonstracao); CRIAR_EVENTOS = criar evento novo (admin
+    # e Organizador - RH); CONFIGURAR_EVENTO = configurar o evento (identidade,
+    # cadastro, QR, telao).
     GERENCIAR_EVENTOS = "gerenciar_eventos"
+    CRIAR_EVENTOS = "criar_eventos"
     CONFIGURAR_EVENTO = "configurar_evento"
     GERENCIAR_USUARIOS = "gerenciar_usuarios"
     GERENCIAR_PARTICIPANTES = "gerenciar_participantes"
@@ -75,13 +78,15 @@ PERMISSOES_POR_PAPEL: dict[Papel, frozenset[Permissao]] = {
         }
     ),
     # Organizador - RH: responsavel pela confraternizacao. Configura o evento
-    # (nao cria eventos), participantes, premios, blocos, regras, credenciamento,
+    # (e cria eventos novos), participantes, premios, blocos, regras, credenciamento,
     # entregas (inclusive desfazer, com justificativa) e relatorios. Usuarios,
-    # anulacao de resultado e auditoria ficam so com o ADMIN. Sortear, so com
+    # anulacao de resultado, auditoria, excluir evento e evento/ambiente de
+    # teste ficam so com o ADMIN. Sortear, so com
     # a autorizacao da conta (User.pode_sortear): ver permissoes_do_usuario.
     Papel.ORGANIZADOR: frozenset(
         {
             Permissao.VISUALIZAR_EVENTO,
+            Permissao.CRIAR_EVENTOS,
             Permissao.CONFIGURAR_EVENTO,
             Permissao.GERENCIAR_PARTICIPANTES,
             Permissao.CADASTRAR_PREMIOS,
